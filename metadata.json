@@ -1,0 +1,6 @@
+{
+  "name": "Flurry Ridge",
+  "description": "A cozy first-person 3D snow-plowing game set in a sunlit alpine mountain town with drift combos, garage upgrades, and playful sound effects.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

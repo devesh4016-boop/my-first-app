@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { getPaintDef } from './config';
-import type { EquipmentId, PaintId, UpgradeLevels } from './types';
+import { getPaintDef, getVehicleDef } from './config';
+import type { BladeAngleMode, EquipmentId, PaintId, UpgradeLevels, VehicleId } from './types';
 
 export interface PlowRig {
   root: THREE.Group;
@@ -17,9 +17,25 @@ export interface PlowRig {
   tipJarBrass: THREE.Group;
   bladeWings: THREE.Group;
   boostFlames: THREE.Group;
-  updateVisualUpgrades: (upgrades: UpgradeLevels, paint: PaintId, equipment: EquipmentId) => void;
+  updateVisualUpgrades: (
+    upgrades: UpgradeLevels,
+    paint: PaintId,
+    equipment: EquipmentId,
+    vehicle: VehicleId
+  ) => void;
   setFpvMode: (fpv: boolean) => void;
-  animate: (dt: number, time: number, speed: number, steerAngle: number, rollTarget: number, pitchTarget: number, boosting: boolean) => void;
+  setHeadlights: (on: boolean) => void;
+  animate: (
+    dt: number,
+    time: number,
+    speed: number,
+    steerAngle: number,
+    rollTarget: number,
+    pitchTarget: number,
+    boosting: boolean,
+    bladeAngleMode: BladeAngleMode,
+    bladeRaised: boolean
+  ) => void;
   dispose: () => void;
 }
 
@@ -202,6 +218,28 @@ export function createPlowRig(contactShadowMap: THREE.CanvasTexture): PlowRig {
     bulb.position.set(hx, 0.99, 1.7);
     bodyGroup.add(bulb);
   });
+
+  // Functional forward headlight beam cone & SpotLight for dusk, blizzard, and night black ice
+  const headlightSpot = new THREE.SpotLight('#fff0cc', 0, 42, Math.PI / 4.2, 0.55, 1.15);
+  headlightSpot.position.set(0, 1.18, 1.75);
+  headlightSpot.target.position.set(0, 0.25, 18);
+  bodyGroup.add(headlightSpot);
+  bodyGroup.add(headlightSpot.target);
+
+  const beamPoolMat = track(
+    new THREE.MeshBasicMaterial({
+      color: '#ffe8a8',
+      transparent: true,
+      opacity: 0.16,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    })
+  );
+  const beamPool = new THREE.Mesh(track(new THREE.PlaneGeometry(6.8, 14.5)), beamPoolMat);
+  beamPool.rotation.x = -Math.PI / 2;
+  beamPool.position.set(0, 0.08, 9.6);
+  beamPool.visible = false;
+  root.add(beamPool);
 
   // Exterior-only cab group (hidden during first-person POV so the view is unobstructed)
   const exteriorCabGroup = new THREE.Group();
@@ -688,11 +726,16 @@ export function createPlowRig(contactShadowMap: THREE.CanvasTexture): PlowRig {
   const updateVisualUpgrades = (
     upgrades: UpgradeLevels,
     paint: PaintId,
-    equipment: EquipmentId
+    equipment: EquipmentId,
+    vehicle: VehicleId
   ) => {
     const p = getPaintDef(paint);
+    const v = getVehicleDef(vehicle);
     paintMat.color.set(p.primary);
     accentMat.color.set(p.accent);
+
+    // Distinct fleet chassis silhouette scaling (Pickup -> Tractor -> Dump Rig -> Summit Titan)
+    root.scale.setScalar(v.chassisScale);
 
     // Blade visibly widens with level
     const bladeScaleX = 1 + (upgrades.blade - 1) * 0.18;
@@ -707,8 +750,8 @@ export function createPlowRig(contactShadowMap: THREE.CanvasTexture): PlowRig {
     brineGroup.visible = equipment === 'brine';
     loaderGroup.visible = equipment === 'loader';
 
-    // Dual chrome exhaust stacks unlock at engine 2+
-    exhaustStacks.visible = upgrades.engine >= 2;
+    // Dual chrome exhaust stacks unlock at engine 2+ or heavy fleet vehicles
+    exhaustStacks.visible = upgrades.engine >= 2 || vehicle === 'dump' || vehicle === 'titan';
 
     // Chunkier alpine tires
     const tireScale = 1 + (upgrades.tires - 1) * 0.07;
@@ -731,6 +774,12 @@ export function createPlowRig(contactShadowMap: THREE.CanvasTexture): PlowRig {
     fpvCabGroup.visible = fpv;
   };
 
+  const setHeadlights = (on: boolean) => {
+    headlightSpot.intensity = on ? 6.8 : 0;
+    headlightMat.emissiveIntensity = on ? 3.2 : 1.1;
+    beamPool.visible = on;
+  };
+
   const animate = (
     dt: number,
     time: number,
@@ -738,7 +787,9 @@ export function createPlowRig(contactShadowMap: THREE.CanvasTexture): PlowRig {
     steerAngle: number,
     rollTarget: number,
     pitchTarget: number,
-    boosting: boolean
+    boosting: boolean,
+    bladeAngleMode: BladeAngleMode,
+    bladeRaised: boolean
   ) => {
     const damp = 1 - Math.exp(-10 * dt);
     bodyGroup.rotation.z = THREE.MathUtils.lerp(bodyGroup.rotation.z, rollTarget, damp);
@@ -757,8 +808,18 @@ export function createPlowRig(contactShadowMap: THREE.CanvasTexture): PlowRig {
     const charmTarget = THREE.MathUtils.clamp(-rollTarget * 2.4 + Math.sin(time * 3.1) * 0.06, -0.55, 0.55);
     charmPivot.rotation.z = THREE.MathUtils.lerp(charmPivot.rotation.z, charmTarget, 1 - Math.exp(-7 * dt));
 
-    // Blade subtly angles into turns
-    bladeGroup.rotation.y = THREE.MathUtils.lerp(bladeGroup.rotation.y, steerAngle * 0.25, damp);
+    // Blade physically angles left/right via player command (Z/X/C) plus subtle steering lean, and lifts when raised!
+    const manualAngle = -bladeAngleMode * 0.44;
+    bladeGroup.rotation.y = THREE.MathUtils.lerp(
+      bladeGroup.rotation.y,
+      manualAngle + steerAngle * 0.1,
+      damp
+    );
+    bladeGroup.position.y = THREE.MathUtils.lerp(
+      bladeGroup.position.y,
+      bladeRaised ? 0.42 : 0.0,
+      damp
+    );
 
     // Spin snow blower auger when mounted
     if (blowerGroup.visible) {
@@ -818,6 +879,7 @@ export function createPlowRig(contactShadowMap: THREE.CanvasTexture): PlowRig {
     boostFlames,
     updateVisualUpgrades,
     setFpvMode,
+    setHeadlights,
     animate,
     dispose: () => {
       disposables.forEach((d) => d.dispose());

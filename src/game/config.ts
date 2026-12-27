@@ -2,6 +2,8 @@ import type {
   BadgeDef,
   BadgeId,
   CoinPackDef,
+  ContractDef,
+  ContractZoneId,
   EquipmentDef,
   EquipmentId,
   PaintDef,
@@ -9,6 +11,10 @@ import type {
   SaveData,
   UpgradeDef,
   UpgradeId,
+  VehicleDef,
+  VehicleId,
+  WeatherDef,
+  WeatherId,
 } from './types';
 
 export const WORLD_PLAY_HALF = 28;
@@ -16,7 +22,10 @@ export const TOWN_BOUND = 26.8;
 export const GRID_RES = 84;
 export const MAX_GAME_LEVEL = 20;
 
-export const STORAGE_KEY = 'flurry_ridge_save_v1';
+// Service Bay coordinates inside the town square apron (drive up to refuel & patch hull)
+export const SERVICE_BAY_POS = { x: 0, z: 10.6, radius: 3.1 };
+
+export const STORAGE_KEY = 'snowplow_save_v1';
 
 export const UPGRADE_DEFS: UpgradeDef[] = [
   {
@@ -31,7 +40,7 @@ export const UPGRADE_DEFS: UpgradeDef[] = [
   {
     id: 'engine',
     name: 'Turbo Diesel',
-    shortDesc: 'Higher top speed & punchier drift boost',
+    shortDesc: 'Higher top speed, snow torque & drift boost',
     maxLevel: 4,
     baseCost: 110,
     costMult: 1.8,
@@ -40,7 +49,7 @@ export const UPGRADE_DEFS: UpgradeDef[] = [
   {
     id: 'tires',
     name: 'Alpine Drift Treads',
-    shortDesc: 'Snappier turning & silky long drift arcs',
+    shortDesc: 'Sharper turning & black-ice grip control',
     maxLevel: 4,
     baseCost: 95,
     costMult: 1.75,
@@ -49,7 +58,7 @@ export const UPGRADE_DEFS: UpgradeDef[] = [
   {
     id: 'salter',
     name: 'Heated Salt Spreader',
-    shortDesc: 'Melts trailing snow & extends combo time',
+    shortDesc: 'Melts trailing snow, grits ice & extends combos',
     maxLevel: 4,
     baseCost: 130,
     costMult: 1.85,
@@ -63,6 +72,70 @@ export const UPGRADE_DEFS: UpgradeDef[] = [
     baseCost: 120,
     costMult: 1.8,
     statLabel: (lvl) => `${(1 + (lvl - 1) * 0.35).toFixed(2)}× coins`,
+  },
+  {
+    id: 'fuel',
+    name: 'Auxiliary Fuel Tank',
+    shortDesc: 'Bigger diesel reserve & leaner burn under load',
+    maxLevel: 4,
+    baseCost: 90,
+    costMult: 1.7,
+    statLabel: (lvl) => `+${(lvl - 1) * 35}L tank`,
+  },
+];
+
+export const VEHICLE_DEFS: VehicleDef[] = [
+  {
+    id: 'pickup',
+    name: 'Ridge Pickup 4×4',
+    tierLabel: 'Tier 1 · Light',
+    shortDesc: 'Nimble residential truck with low fuel burn',
+    price: 0,
+    chassisScale: 1.0,
+    torqueMult: 1.0,
+    fuelCapacity: 100,
+    fuelBurnMult: 0.9,
+    armorBonus: 0,
+    speedMult: 1.0,
+  },
+  {
+    id: 'tractor',
+    name: 'Alpine Utility Tractor',
+    tierLabel: 'Tier 2 · Utility',
+    shortDesc: 'High low-end torque pushes through heavy drifts',
+    price: 380,
+    chassisScale: 1.06,
+    torqueMult: 1.38,
+    fuelCapacity: 125,
+    fuelBurnMult: 1.0,
+    armorBonus: 30,
+    speedMult: 0.96,
+  },
+  {
+    id: 'dump',
+    name: 'Municipal Dump Rig',
+    tierLabel: 'Tier 3 · Heavy',
+    shortDesc: 'Reinforced chassis built for blizzards & highways',
+    price: 880,
+    chassisScale: 1.13,
+    torqueMult: 1.75,
+    fuelCapacity: 165,
+    fuelBurnMult: 1.12,
+    armorBonus: 65,
+    speedMult: 0.98,
+  },
+  {
+    id: 'titan',
+    name: 'Summit Highway Titan',
+    tierLabel: 'Tier 4 · Fleet Flagship',
+    shortDesc: 'Maximum snow push force, armor & reserve tank',
+    price: 1750,
+    chassisScale: 1.2,
+    torqueMult: 2.25,
+    fuelCapacity: 220,
+    fuelBurnMult: 1.2,
+    armorBonus: 115,
+    speedMult: 1.04,
   },
 ];
 
@@ -121,7 +194,7 @@ export const EQUIPMENT_DEFS: EquipmentDef[] = [
   {
     id: 'brine',
     name: 'Pressurized Brine Rig',
-    shortDesc: 'Wide liquid melt zone eats packed lanes fast',
+    shortDesc: 'Wide liquid melt zone eats ice & packed lanes',
     price: 920,
     bladeWidthBonus: 0.5,
     meltBonus: 1.85,
@@ -139,6 +212,144 @@ export const EQUIPMENT_DEFS: EquipmentDef[] = [
     throwForce: 1.1,
     speedPenalty: 0.92,
     armorBonus: 65,
+  },
+];
+
+export const WEATHER_DEFS: Record<WeatherId, WeatherDef> = {
+  morning: {
+    id: 'morning',
+    name: 'Morning Sun',
+    shortDesc: 'Crisp visibility with light powder flurries',
+    skyColor: '#cde0f2',
+    fogColor: '#d7e6f5',
+    fogDensity: 0.0085,
+    sunColor: '#fff1d6',
+    sunIntensity: 2.05,
+    hemiSky: '#b8d9fa',
+    hemiGround: '#c2b5a3',
+    hemiIntensity: 0.85,
+    snowSpeed: 2.4,
+    snowWindX: 0.55,
+    snowOpacity: 0.78,
+    iceChance: 0,
+    flurryMult: 0.8,
+    autoHeadlights: false,
+    sunElev: 38,
+  },
+  dusk: {
+    id: 'dusk',
+    name: 'Golden Dusk',
+    shortDesc: 'Low amber sun, long shadows & cooling roads',
+    skyColor: '#c9a690',
+    fogColor: '#cda993',
+    fogDensity: 0.0115,
+    sunColor: '#ffb570',
+    sunIntensity: 1.65,
+    hemiSky: '#8fa3c8',
+    hemiGround: '#6b5548',
+    hemiIntensity: 0.7,
+    snowSpeed: 3.1,
+    snowWindX: 1.1,
+    snowOpacity: 0.85,
+    iceChance: 0.35,
+    flurryMult: 1.0,
+    autoHeadlights: true,
+    sunElev: 17,
+  },
+  blizzard: {
+    id: 'blizzard',
+    name: 'Blizzard Whiteout',
+    shortDesc: 'Low visibility, high wind & rapid drifting snow',
+    skyColor: '#b7c7d6',
+    fogColor: '#bcccd9',
+    fogDensity: 0.025,
+    sunColor: '#dbe8f5',
+    sunIntensity: 0.95,
+    hemiSky: '#b0c4d9',
+    hemiGround: '#7a8a99',
+    hemiIntensity: 0.75,
+    snowSpeed: 6.2,
+    snowWindX: 6.8,
+    snowOpacity: 0.98,
+    iceChance: 0.55,
+    flurryMult: 1.75,
+    autoHeadlights: true,
+    sunElev: 28,
+  },
+  night_ice: {
+    id: 'night_ice',
+    name: 'Night Black Ice',
+    shortDesc: 'Dark roads, flickering lamps & slick black ice',
+    skyColor: '#1a2740',
+    fogColor: '#1c2b46',
+    fogDensity: 0.0185,
+    sunColor: '#98b8e8',
+    sunIntensity: 0.52,
+    hemiSky: '#3b537d',
+    hemiGround: '#242b38',
+    hemiIntensity: 0.45,
+    snowSpeed: 3.4,
+    snowWindX: 1.4,
+    snowOpacity: 0.88,
+    iceChance: 1.0,
+    flurryMult: 1.15,
+    autoHeadlights: true,
+    sunElev: 24,
+  },
+};
+
+export const CONTRACT_DEFS: ContractDef[] = [
+  {
+    id: 'driveway_rush',
+    title: 'Chalet Driveways',
+    zone: 'driveways',
+    zoneLabel: 'Driveways',
+    shortDesc: 'Clear all 4 residential driveways & north/south aprons',
+    weather: 'morning',
+    targetPct: 86,
+    timeLimit: 78,
+    snowDepth: 1.05,
+    payoutCoins: 165,
+    icePatchCount: 1,
+  },
+  {
+    id: 'square_dusk',
+    title: 'Town Square Loop',
+    zone: 'square',
+    zoneLabel: 'Town Square',
+    shortDesc: 'Keep the spruce roundabout & Main St cross clear at dusk',
+    weather: 'dusk',
+    targetPct: 88,
+    timeLimit: 88,
+    snowDepth: 1.18,
+    payoutCoins: 290,
+    icePatchCount: 3,
+  },
+  {
+    id: 'highway_ice',
+    title: 'Midnight Highway',
+    zone: 'highway',
+    zoneLabel: 'Highway Loop',
+    shortDesc: 'High-speed perimeter route under black ice & low beams',
+    weather: 'night_ice',
+    targetPct: 85,
+    timeLimit: 96,
+    snowDepth: 1.25,
+    payoutCoins: 440,
+    icePatchCount: 6,
+  },
+  {
+    id: 'storm_all',
+    title: 'City-Wide Blizzard',
+    zone: 'all',
+    zoneLabel: 'Full Town',
+    shortDesc: 'Emergency storm contract across every road in whiteout fog',
+    weather: 'blizzard',
+    targetPct: 88,
+    timeLimit: 112,
+    snowDepth: 1.45,
+    payoutCoins: 720,
+    icePatchCount: 5,
   },
 ];
 
@@ -163,9 +374,9 @@ export const BADGE_DEFS: BadgeDef[] = [
   },
   {
     id: 'snowmen',
-    name: 'Snowman Bonker',
-    description: 'Knock over snowmen & holiday crates',
-    unit: 'hits',
+    name: 'Curbside Pro',
+    description: 'Collect Gift Crates & earn Clean Curb bonuses',
+    unit: 'bonus',
     maxLevel: 20,
     thresholdForLevel: (lvl) => lvl * 3 + Math.floor(lvl * lvl * 0.25),
     rewardCoinsForLevel: (lvl) => 40 + lvl * 20,
@@ -191,7 +402,7 @@ export const BADGE_DEFS: BadgeDef[] = [
   {
     id: 'collector',
     name: 'Depot Quartermaster',
-    description: 'Unlock equipment, paints & upgrades',
+    description: 'Unlock fleet rigs, gear, paints & upgrades',
     unit: 'items',
     maxLevel: 20,
     thresholdForLevel: (lvl) => lvl,
@@ -230,6 +441,9 @@ export const LEVEL_TITLES: string[] = [
   'Grand Blizzard Finale',
 ];
 
+const LEVEL_WEATHER_CYCLE: WeatherId[] = ['morning', 'dusk', 'morning', 'blizzard', 'night_ice'];
+const LEVEL_ZONE_CYCLE: ContractZoneId[] = ['all', 'driveways', 'highway', 'square', 'all'];
+
 export function getUpgradeCost(id: UpgradeId, currentLevel: number): number {
   const def = UPGRADE_DEFS.find((d) => d.id === id);
   if (!def || currentLevel >= def.maxLevel) return Infinity;
@@ -242,6 +456,27 @@ export function getPaintDef(id: PaintId): PaintDef {
 
 export function getEquipmentDef(id: EquipmentId): EquipmentDef {
   return EQUIPMENT_DEFS.find((e) => e.id === id) ?? EQUIPMENT_DEFS[0];
+}
+
+export function getVehicleDef(id: VehicleId): VehicleDef {
+  return VEHICLE_DEFS.find((v) => v.id === id) ?? VEHICLE_DEFS[0];
+}
+
+export function getWeatherDef(id: WeatherId): WeatherDef {
+  return WEATHER_DEFS[id] ?? WEATHER_DEFS.morning;
+}
+
+export function getZoneLabel(zone: ContractZoneId): string {
+  switch (zone) {
+    case 'driveways':
+      return 'Driveways';
+    case 'square':
+      return 'Town Square';
+    case 'highway':
+      return 'Highway Loop';
+    default:
+      return 'Full Town';
+  }
 }
 
 export function getBadgeValue(save: SaveData, id: BadgeId): number {
@@ -262,9 +497,18 @@ export function getBadgeValue(save: SaveData, id: BadgeId): number {
         save.upgrades.engine +
         save.upgrades.tires +
         save.upgrades.salter +
-        save.upgrades.magnet -
-        5; // exclude base level 1s
-      return save.unlockedEquipment.length + save.unlockedPaints.length - 2 + upgradeLevels;
+        save.upgrades.magnet +
+        save.upgrades.fuel -
+        6;
+      return (
+        save.unlockedEquipment.length -
+        1 +
+        save.unlockedPaints.length -
+        1 +
+        save.unlockedVehicles.length -
+        1 +
+        upgradeLevels
+      );
     }
   }
 }
@@ -295,16 +539,34 @@ export function getDayConfig(level: number): {
   flurryRate: number;
   goldenDrifts: number;
   dayBonus: number;
+  weather: WeatherId;
+  zone: ContractZoneId;
+  icePatchCount: number;
 } {
   const clamped = Math.max(1, Math.min(MAX_GAME_LEVEL, Math.floor(level)));
   const title = LEVEL_TITLES[clamped - 1] ?? `Storm ${clamped}`;
+  const weather = clamped === 1 ? 'morning' : LEVEL_WEATHER_CYCLE[(clamped - 1) % LEVEL_WEATHER_CYCLE.length];
+  const zone = clamped === 1 ? 'all' : LEVEL_ZONE_CYCLE[(clamped - 1) % LEVEL_ZONE_CYCLE.length];
+  const wDef = getWeatherDef(weather);
   const targetPct = Math.min(95, 80 + Math.floor((clamped - 1) * 0.8));
   const timeLimit = Math.max(78, 120 - Math.min(clamped - 1, 14) * 2.8);
   const snowDepth = Math.min(1.55, 0.9 + (clamped - 1) * 0.034);
-  const flurryRate = clamped <= 1 ? 0 : Math.min(0.028, (clamped - 1) * 0.0016);
+  const flurryRate = clamped <= 1 ? 0 : Math.min(0.032, (clamped - 1) * 0.0016 * wDef.flurryMult);
   const goldenDrifts = Math.min(7, 3 + Math.floor((clamped + 2) / 4));
   const dayBonus = 110 + (clamped - 1) * 55;
-  return { title, targetPct, timeLimit, snowDepth, flurryRate, goldenDrifts, dayBonus };
+  const icePatchCount = clamped === 1 ? 0 : Math.min(7, Math.round(clamped * 0.25 + wDef.iceChance * 3.5));
+  return {
+    title,
+    targetPct,
+    timeLimit,
+    snowDepth,
+    flurryRate,
+    goldenDrifts,
+    dayBonus,
+    weather,
+    zone,
+    icePatchCount,
+  };
 }
 
 export function createDefaultSave(): SaveData {
@@ -314,11 +576,13 @@ export function createDefaultSave(): SaveData {
     bestCombo: 1,
     bestScore: 0,
     currentDay: 1,
-    upgrades: { blade: 1, engine: 1, tires: 1, salter: 1, magnet: 1 },
+    upgrades: { blade: 1, engine: 1, tires: 1, salter: 1, magnet: 1, fuel: 1 },
     paint: 'crimson',
     unlockedPaints: ['crimson'],
     equipment: 'straight',
     unlockedEquipment: ['straight'],
+    vehicle: 'pickup',
+    unlockedVehicles: ['pickup'],
     badgeClaimedLevels: {
       snow_cleared: 0,
       drift_combo: 0,
@@ -335,6 +599,7 @@ export function createDefaultSave(): SaveData {
       highestLevelCleared: 0,
       totalEquipmentOwned: 1,
     },
+    contractsCompleted: 0,
     muted: false,
   };
 }
@@ -355,6 +620,16 @@ export function loadSaveData(): SaveData {
           ])
         )
       : defaults.unlockedEquipment;
+    const vehList = Array.isArray(parsed.unlockedVehicles)
+      ? Array.from(
+          new Set([
+            'pickup' as VehicleId,
+            ...parsed.unlockedVehicles.filter((v): v is VehicleId =>
+              VEHICLE_DEFS.some((d) => d.id === v)
+            ),
+          ])
+        )
+      : defaults.unlockedVehicles;
 
     return {
       coins: typeof parsed.coins === 'number' && Number.isFinite(parsed.coins) ? Math.max(0, Math.floor(parsed.coins)) : defaults.coins,
@@ -368,6 +643,7 @@ export function loadSaveData(): SaveData {
         tires: clampLvl(parsed.upgrades?.tires),
         salter: clampLvl(parsed.upgrades?.salter),
         magnet: clampLvl(parsed.upgrades?.magnet),
+        fuel: clampLvl(parsed.upgrades?.fuel),
       },
       paint: PAINT_DEFS.some((p) => p.id === parsed.paint) ? (parsed.paint as PaintId) : 'crimson',
       unlockedPaints: Array.isArray(parsed.unlockedPaints) && parsed.unlockedPaints.length > 0
@@ -375,6 +651,8 @@ export function loadSaveData(): SaveData {
         : ['crimson'],
       equipment: EQUIPMENT_DEFS.some((e) => e.id === parsed.equipment) ? (parsed.equipment as EquipmentId) : 'straight',
       unlockedEquipment: eqList,
+      vehicle: VEHICLE_DEFS.some((v) => v.id === parsed.vehicle) ? (parsed.vehicle as VehicleId) : 'pickup',
+      unlockedVehicles: vehList,
       badgeClaimedLevels: {
         snow_cleared: Math.max(0, Math.min(20, Math.floor(parsed.badgeClaimedLevels?.snow_cleared ?? 0))),
         drift_combo: Math.max(0, Math.min(20, Math.floor(parsed.badgeClaimedLevels?.drift_combo ?? 0))),
@@ -391,6 +669,7 @@ export function loadSaveData(): SaveData {
         highestLevelCleared: Math.max(0, Math.min(20, Math.floor(Number(parsed.badgeStats?.highestLevelCleared ?? 0)))),
         totalEquipmentOwned: eqList.length,
       },
+      contractsCompleted: Math.max(0, Math.floor(Number(parsed.contractsCompleted ?? 0))),
       muted: Boolean(parsed.muted),
     };
   } catch {
@@ -451,6 +730,49 @@ export function getRoadSurfaceAt(x: number, z: number): 0 | 1 | 2 {
   if (ax < 5.6 && z < -19.6 && z > -23.6) return 2;
 
   return 0;
+}
+
+/**
+ * Classifies whether a world coordinate belongs to the active contract's target zone.
+ */
+export function isRoadInContractZone(x: number, z: number, zone: ContractZoneId): boolean {
+  const surf = getRoadSurfaceAt(x, z);
+  if (surf === 0) return false;
+  if (zone === 'all') return true;
+
+  const ax = Math.abs(x);
+  const az = Math.abs(z);
+  const r = Math.hypot(x, z);
+
+  if (zone === 'driveways') {
+    const inChaletDrive =
+      (Math.abs(x - -10.5) < 2.6 && Math.abs(z) > 9.5 && Math.abs(z) < 16.5) ||
+      (Math.abs(x - 10.5) < 2.6 && Math.abs(z) > 9.5 && Math.abs(z) < 16.5);
+    const inApron = ax < 6.0 && Math.abs(z) > 19.0 && Math.abs(z) < 24.2;
+    return inChaletDrive || inApron;
+  }
+
+  if (zone === 'square') {
+    if (r >= 2.85 && r <= 8.2) return true;
+    if (ax <= 3.1 && az <= 14.2 && r >= 2.85) return true;
+    if (az <= 3.1 && ax <= 14.2 && r >= 2.85) return true;
+    return false;
+  }
+
+  if (zone === 'highway') {
+    const rx = 17.4;
+    const rz = 17.4;
+    const corner = 4.6;
+    const bx = ax - (rx - corner);
+    const bz = az - (rz - corner);
+    const sdBox =
+      Math.hypot(Math.max(bx, 0), Math.max(bz, 0)) +
+      Math.min(Math.max(bx, bz), 0) -
+      corner;
+    return Math.abs(sdBox) <= 3.0;
+  }
+
+  return true;
 }
 
 export function getTerrainHeightAt(x: number, z: number): number {

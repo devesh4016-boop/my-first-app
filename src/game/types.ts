@@ -6,7 +6,7 @@ export type GamePhase =
   | 'dayComplete'
   | 'gameOver';
 
-export type UpgradeId = 'blade' | 'engine' | 'tires' | 'salter' | 'magnet';
+export type UpgradeId = 'blade' | 'engine' | 'tires' | 'salter' | 'magnet' | 'fuel';
 
 export type PaintId = 'crimson' | 'mint' | 'marigold' | 'pine';
 
@@ -17,6 +17,14 @@ export type EquipmentId =
   | 'blower'
   | 'brine'
   | 'loader';
+
+export type VehicleId = 'pickup' | 'tractor' | 'dump' | 'titan';
+
+export type WeatherId = 'morning' | 'dusk' | 'blizzard' | 'night_ice';
+
+export type ContractZoneId = 'all' | 'driveways' | 'square' | 'highway';
+
+export type BladeAngleMode = -1 | 0 | 1; // -1 left, 0 center, +1 right
 
 export type BadgeId =
   | 'snow_cleared'
@@ -41,6 +49,7 @@ export interface UpgradeLevels {
   tires: number;
   salter: number;
   magnet: number;
+  fuel: number;
 }
 
 export interface UpgradeDef {
@@ -73,6 +82,55 @@ export interface EquipmentDef {
   armorBonus: number;
 }
 
+export interface VehicleDef {
+  id: VehicleId;
+  name: string;
+  tierLabel: string;
+  shortDesc: string;
+  price: number;
+  chassisScale: number;
+  torqueMult: number;
+  fuelCapacity: number;
+  fuelBurnMult: number;
+  armorBonus: number;
+  speedMult: number;
+}
+
+export interface WeatherDef {
+  id: WeatherId;
+  name: string;
+  shortDesc: string;
+  skyColor: string;
+  fogColor: string;
+  fogDensity: number;
+  sunColor: string;
+  sunIntensity: number;
+  hemiSky: string;
+  hemiGround: string;
+  hemiIntensity: number;
+  snowSpeed: number;
+  snowWindX: number;
+  snowOpacity: number;
+  iceChance: number;
+  flurryMult: number;
+  autoHeadlights: boolean;
+  sunElev: number;
+}
+
+export interface ContractDef {
+  id: string;
+  title: string;
+  zone: ContractZoneId;
+  zoneLabel: string;
+  shortDesc: string;
+  weather: WeatherId;
+  targetPct: number;
+  timeLimit: number;
+  snowDepth: number;
+  payoutCoins: number;
+  icePatchCount: number;
+}
+
 export interface BadgeDef {
   id: BadgeId;
   name: string;
@@ -92,6 +150,10 @@ export interface CoinPackDef {
 }
 
 export interface SaveData {
+  playerId?: string;
+  nickname?: string;
+  xp?: number;
+  lastUpdated?: number;
   coins: number;
   bestDay: number;
   bestCombo: number;
@@ -102,8 +164,12 @@ export interface SaveData {
   unlockedPaints: PaintId[];
   equipment: EquipmentId;
   unlockedEquipment: EquipmentId[];
+  vehicle: VehicleId;
+  unlockedVehicles: VehicleId[];
   badgeClaimedLevels: Record<BadgeId, number>;
   badgeStats: BadgeStats;
+  contractsCompleted: number;
+  localBestTimes?: Record<string, number>;
   muted: boolean;
 }
 
@@ -117,6 +183,24 @@ export interface HudSnapshot {
   phase: GamePhase;
   day: number;
   dayTitle: string;
+  activeContractId: string | null;
+  activeContractZone: ContractZoneId;
+  activeZoneLabel: string;
+  weatherId: WeatherId;
+  weatherName: string;
+  headlightsOn: boolean;
+  onBlackIce: boolean;
+  onCompactedCrust: boolean;
+  convoyActive: boolean;
+  convoyCount: number;
+  nearServiceBay: boolean;
+  serviceActive: boolean;
+  serviceProgress: number;
+  serviceCostEstimate: number;
+  snowDragPct: number;
+  bladeAngle: BladeAngleMode;
+  bladeRaised: boolean;
+  cameraMode: 'fpv' | 'chase';
   clearedPct: number;
   targetPct: number;
   timeLeft: number;
@@ -124,8 +208,10 @@ export interface HudSnapshot {
   coins: number;
   runCoins: number;
   score: number;
-  health: number; // 0..100 vehicle hull integrity
+  health: number;
   maxHealth: number;
+  fuel: number;
+  maxFuel: number;
   isLimpMode: boolean;
   comboMult: number;
   comboPoints: number;
@@ -139,9 +225,14 @@ export interface HudSnapshot {
   goalReached: boolean;
   toast: ToastMessage | null;
   save: SaveData;
-  returnPhaseAfterShop: 'playing' | 'dayComplete' | 'paused';
+  returnPhaseAfterShop: 'title' | 'playing' | 'dayComplete' | 'paused';
   activeBadgeAlerts: number;
-  gameOverReason: 'time' | 'damage';
+  gameOverReason: 'time' | 'damage' | 'fuel';
+  mpMode: 'coop' | 'turf_war' | null;
+  mpTeamColor: 'gold' | 'blue' | null;
+  mpGoldPct: number;
+  mpBluePct: number;
+  mpMatchResult: import('./mpTypes').MpMatchResult | null;
 }
 
 export interface BoxCollider {
@@ -166,6 +257,7 @@ export interface KnockableProp {
   radius: number;
   active: boolean;
   respawnTimer: number;
+  cleanCurbAwarded?: boolean;
 }
 
 export interface GoldenDrift {

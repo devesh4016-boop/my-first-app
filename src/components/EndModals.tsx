@@ -1,5 +1,5 @@
-import { Coins, RotateCcw, ShoppingBag, Wrench } from 'lucide-react';
-import { getDayConfig, MAX_GAME_LEVEL } from '../game/config';
+import { Coins, Fuel, LogOut, RotateCcw, ShoppingBag, Wrench } from 'lucide-react';
+import { CONTRACT_DEFS, getDayConfig, MAX_GAME_LEVEL } from '../game/config';
 import type { HudSnapshot } from '../game/types';
 
 interface PauseModalProps {
@@ -7,6 +7,7 @@ interface PauseModalProps {
   onResume: () => void;
   onOpenShop: () => void;
   onRestartDay: () => void;
+  onExitToMenu: () => void;
   onResetSave: () => void;
 }
 
@@ -15,6 +16,7 @@ export function PauseModal({
   onResume,
   onOpenShop,
   onRestartDay,
+  onExitToMenu,
   onResetSave,
 }: PauseModalProps) {
   return (
@@ -51,6 +53,19 @@ export function PauseModal({
           </button>
           <button
             type="button"
+            onClick={onExitToMenu}
+            className="flex w-full flex-col items-center justify-center rounded-xl border border-[#ff7b6b]/30 bg-[#3a2228] py-2.5 text-sm font-bold text-[#ffd2cc] transition-colors hover:bg-[#4c2b33]"
+          >
+            <span className="flex items-center gap-2">
+              <LogOut className="h-4 w-4" />
+              <span>Exit to Main Menu</span>
+            </span>
+            <span className="mt-0.5 text-[11px] font-medium text-[#f2a89f]">
+              Removes current level progress
+            </span>
+          </button>
+          <button
+            type="button"
             onClick={onResetSave}
             className="mt-1 w-full rounded-xl py-2 text-xs font-semibold text-[#89a3be] hover:text-white transition-colors"
           >
@@ -76,16 +91,28 @@ export function DayCompleteModal({
   onContinue,
 }: DayCompleteModalProps) {
   const cfg = getDayConfig(snap.day);
+  const activeContract = snap.activeContractId
+    ? CONTRACT_DEFS.find((c) => c.id === snap.activeContractId)
+    : null;
+  const bonusAmount = activeContract ? activeContract.payoutCoins : cfg.dayBonus;
   const isFinal = snap.day >= MAX_GAME_LEVEL;
 
   return (
     <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#121d2b]/45 p-4">
       <div className="w-full max-w-md rounded-2xl border border-[#ffd166]/35 bg-[#182636]/96 p-6 text-white shadow-2xl">
         <p className="text-xs font-bold tracking-wide text-[#4fd1a5]">
-          {isFinal ? 'Champion Plow Driver' : 'Roads Clear'}
+          {snap.activeContractId
+            ? 'Contract Fulfilled'
+            : isFinal
+              ? 'Champion Plow Driver'
+              : 'Roads Clear'}
         </p>
         <h2 className="mt-1 font-display text-3xl font-extrabold text-white">
-          {isFinal ? 'All 20 Levels Cleared!' : `Level ${snap.day} Complete!`}
+          {snap.activeContractId
+            ? `${snap.dayTitle} Cleared!`
+            : isFinal
+              ? 'All 20 Levels Cleared!'
+              : `Level ${snap.day} Complete!`}
         </h2>
 
         <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-[#203247] p-4 text-sm">
@@ -106,7 +133,7 @@ export function DayCompleteModal({
           </div>
           <div>
             <div className="text-xs text-[#9fb9d3]">Clear Bonus</div>
-            <div className="text-lg font-extrabold text-[#4fd1a5] tabular-nums">+{cfg.dayBonus}</div>
+            <div className="text-lg font-extrabold text-[#4fd1a5] tabular-nums">+{bonusAmount}</div>
           </div>
         </div>
 
@@ -159,21 +186,31 @@ interface GameOverModalProps {
 
 export function GameOverModal({ snap, onRetry, onOpenShop }: GameOverModalProps) {
   const damagedOut = snap.gameOverReason === 'damage';
+  const outOfFuel = snap.gameOverReason === 'fuel';
 
   return (
     <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#121d2b]/50 p-4">
       <div className="w-full max-w-md rounded-2xl border border-white/20 bg-[#182636]/96 p-6 text-white shadow-2xl">
         <p className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-[#ff9f43]">
           {damagedOut && <Wrench className="h-3.5 w-3.5" />}
-          <span>{damagedOut ? 'Truck Disabled' : 'Shift Ended'}</span>
+          {outOfFuel && <Fuel className="h-3.5 w-3.5" />}
+          <span>
+            {damagedOut ? 'Truck Disabled' : outOfFuel ? 'Tank Empty' : 'Shift Ended'}
+          </span>
         </p>
         <h2 className="mt-1 font-display text-3xl font-extrabold text-white">
-          {damagedOut ? 'Heavy Collision!' : 'Sunset Over the Ridge'}
+          {damagedOut
+            ? 'Heavy Collision!'
+            : outOfFuel
+              ? 'Out of Diesel!'
+              : 'Sunset Over the Ridge'}
         </h2>
         <p className="mt-1 text-sm text-[#9fb9d3]">
           {damagedOut
             ? `Your hull hit 0 HP. You kept all your coins — repair or armor up and retry Level ${snap.day}.`
-            : `You kept all your coins! Upgrade your rig and try Level ${snap.day} again.`}
+            : outOfFuel
+              ? `Your tank ran dry. Pull into the green Town Square Service Bay or refuel in the Garage.`
+              : `You kept all your coins! Upgrade your rig and try Level ${snap.day} again.`}
         </p>
 
         <div className="mt-4 grid grid-cols-3 gap-3 rounded-xl bg-[#203247] p-4 text-sm">
